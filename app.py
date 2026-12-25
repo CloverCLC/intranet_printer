@@ -19,15 +19,31 @@ from flask import (
     session,
     url_for,
 )
-from werkzeug.utils import secure_filename
 
 from config import ensure_config, temp_dir
 from converter import ConvertError, missing_office_support, prepare_print_file
 from printer import PrintError, find_sumatra, list_printers, print_file as send_to_printer
+from validate import ValidationError, ensure_allowed_extension, ensure_file_signature, ensure_non_empty
 
 CONFIG = ensure_config()
 WORK_ROOT = temp_dir(CONFIG)
 PRINT_LOCK = threading.Lock()
+
+
+def cleanup_temp_root() -> None:
+    if not WORK_ROOT.exists():
+        return
+    for child in WORK_ROOT.iterdir():
+        try:
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                child.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+cleanup_temp_root()
 
 app = Flask(__name__)
 app.secret_key = CONFIG["secret_key"]
@@ -123,14 +139,6 @@ def index():
     )
 
 
-def _allowed_extension(filename: str) -> str:
-    suffix = Path(filename).suffix.lower()
-    allowed = set(CONFIG.get("allowed_extensions") or [])
-    if suffix not in allowed:
-        raise ConvertError("不支持的文件类型")
-    return suffix
-
-
 @app.post("/print")
 @login_required
 def print_job():
@@ -155,14 +163,17 @@ def print_job():
 
     job_dir = WORK_ROOT / uuid.uuid4().hex
     job_dir.mkdir(parents=True, exist_ok=True)
-    original_name = secure_filename(uploaded.filename) or "upload.bin"
+    display_name = Path(uploaded.filename).name or "未命名文件"
 
     try:
-        suffix = _allowed_extension(uploaded.filename)
+        suffix = ensure_allowed_extension(
+            uploaded.filename,
+            CONFIG.get("allowed_extensions") or [],
+        )
         saved = job_dir / f"source{suffix}"
         uploaded.save(saved)
-        if saved.stat().st_size <= 0:
-            raise ConvertError("上传文件为空")
+        ensure_non_empty(saved)
+        ensure_file_signature(saved, suffix)
 
         with PRINT_LOCK:
             printable = prepare_print_file(
@@ -180,12 +191,13 @@ def print_job():
         return jsonify(
             {
                 "ok": True,
-                "message": f"已将 {original_name} 送入打印机「{printer_name}」队列",
+                "message": f"已将 {display_name} 送入打印机「{printer_name}」队列",
             }
         )
-    except (ConvertError, PrintError) as exc:
+    except (ValidationError, ConvertError, PrintError) as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     except Exception:
+        app.logger.exception("print job failed")
         return jsonify({"ok": False, "error": "处理失败，请稍后重试"}), 500
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
@@ -208,6 +220,9 @@ def main() -> None:
         print(f"内网访问: http://{ip}:{port}")
     for warning in startup_warnings():
         print(f"注意: {warning}")
+    password = str(CONFIG.get("password") or "")
+    if not password or password == "请修改此密码":
+        print("注意: 请先在 config.json 中修改共享密码")
     serve(app, host=host, port=port, threads=8)
 
 

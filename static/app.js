@@ -25,7 +25,16 @@ form.addEventListener("submit", async (event) => {
       method: "POST",
       body: data,
     });
-    const payload = await response.json();
+    let payload = {};
+    try {
+      payload = await response.json();
+    } catch (_error) {
+      throw new Error(response.status === 401 ? "登录已失效，请重新登录。" : "服务器返回了无法识别的结果");
+    }
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
     if (!response.ok || !payload.ok) {
       throw new Error(payload.error || "打印失败");
     }
