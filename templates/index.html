@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>内网打印</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">校园内网</p>
+      <h1>发送到打印机</h1>
+    </div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <button type="submit" class="ghost">退出</button>
+    </form>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>上传文件</h2>
+      <p class="lede">支持 PDF、图片、Word、Excel 和 TXT。单文件不超过 {{ max_file_size_mb }} MB。</p>
+
+      {% if warnings %}
+      <ul class="banner banner-warn">
+        {% for item in warnings %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      <form id="print-form" class="stack" enctype="multipart/form-data">
+        <label for="file">选择文件</label>
+        <input id="file" name="file" type="file" required
+               accept=".pdf,.jpg,.jpeg,.png,.bmp,.gif,.webp,.txt,.doc,.docx,.xls,.xlsx">
+
+        <label for="printer">打印机</label>
+        <select id="printer" name="printer" required>
+          {% for printer in printers %}
+          <option value="{{ printer.name }}" {% if printer.is_default %}selected{% endif %}>
+            {{ printer.name }}{% if printer.is_default %}（默认）{% endif %}
+          </option>
+          {% else %}
+          <option value="">未检测到打印机</option>
+          {% endfor %}
+        </select>
+
+        <div class="row">
+          <div>
+            <label for="copies">份数</label>
+            <input id="copies" name="copies" type="number" min="1" max="9" value="1">
+          </div>
+          <div>
+            <label for="color">颜色</label>
+            <select id="color" name="color">
+              <option value="color">彩色</option>
+              <option value="mono">黑白</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn">开始打印</button>
+      </form>
+      <p id="status" class="status" hidden></p>
+    </section>
+
+    <aside class="panel side">
+      <h2>使用说明</h2>
+      <ol>
+        <li>确认这台电脑已开机，并且打印机处于就绪状态。</li>
+        <li>手机或电脑需与打印主机在同一内网。</li>
+        <li>上传后请等待转换完成，页面会提示是否已送入打印队列。</li>
+      </ol>
+      <p class="meta">当前主机：{{ host_hint }}</p>
+    </aside>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
