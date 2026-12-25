@@ -1,0 +1,29 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Local runtime config and secrets
+config.json
+
+# Temp uploads and conversion output
+tmp/
+temp/
+uploads/
+*.log
+logs/
+
+# Downloaded portable tools
+tools/
+
+# OS / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/

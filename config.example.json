@@ -1,0 +1,24 @@
+{
+  "host": "0.0.0.0",
+  "port": 8080,
+  "password": "请修改此密码",
+  "secret_key": "",
+  "max_file_size_mb": 20,
+  "temp_dir": "tmp",
+  "sumatra_path": "",
+  "libreoffice_path": "",
+  "allowed_extensions": [
+    ".pdf",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".bmp",
+    ".gif",
+    ".webp",
+    ".txt",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx"
+  ]
+}
