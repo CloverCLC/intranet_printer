@@ -6,46 +6,63 @@
 
 ```
 intranet_printer/
-  app.py                 Flask 入口：登录、上传、打印
-  config.py              读取 config.json
-  config.example.json    配置示例
-  converter.py           TXT / 图片 / Office 转为可打印文件
-  printer.py             枚举打印机，调用 SumatraPDF 静默打印
-  validate.py            扩展名与文件头校验
-  check_deps.py          启动前依赖检查
+  src/                   Python 源码
+    app.py               Flask 入口：登录、上传、打印
+    config.py            读取 config.json
+    converter.py         TXT / 图片 / Office 转为可打印文件
+    printer.py           枚举打印机，调用 SumatraPDF 静默打印
+    validate.py          扩展名与文件头校验
+    check_deps.py        启动前依赖检查
+  scripts/               Windows 批处理
+    start.bat            调用 start.py
+    run.bat              与 start.bat 相同
+    check.bat            仅检查依赖
+    open_firewall.bat    放行打印端口（需管理员）
   templates/             登录页、上传页
   static/                页面样式与脚本
-  start.py               一键创建环境、检查依赖并启动
-  start.bat              Windows 下调用 start.py
-  run.bat                与 start.bat 相同
-  check.bat              仅检查依赖
-  open_firewall.bat      放行打印端口（需管理员）
+  start.py               一键创建 uv 环境、检查依赖并启动
   requirements.txt
+  config.example.json    配置示例
 ```
 
-运行后会自动生成 `config.json`、`tmp/`。若把 SumatraPDF 便携版放到 `tools/SumatraPDF.exe`，服务会自动识别。这些本地文件不纳入 Git。
+运行后会自动生成 `config.json`、`.venv/`、`tmp/`。若把 SumatraPDF 便携版放到 `tools/SumatraPDF.exe`，服务会自动识别。这些本地文件不纳入 Git。
 
 ## 环境要求
 
 打印主机需要：
 
 - Windows 10/11
-- Python 3.10 或更高版本
+- Python 3.12（`pywin32` 当前版本需要 3.12 或 3.13，暂不支持 3.14）
+- [uv](https://docs.astral.sh/uv/)
 - 已安装并能本地打印的打印机驱动
 - SumatraPDF（用于静默打印 PDF 和常见图片）
 - 处理 Word / Excel 时，安装 LibreOffice，或本机已安装 Microsoft Word / Excel
 
 支持格式：`.pdf` `.jpg` `.jpeg` `.png` `.bmp` `.gif` `.webp` `.txt` `.doc` `.docx` `.xls` `.xlsx`
 
-## 安装
-
-在项目根目录执行一条命令即可完成环境准备并启动：
+安装 uv（任选一种）：
 
 ```powershell
-python start.py
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-首次运行会自动创建 `.venv`、安装依赖，并在 `config.json` 不存在时从示例复制一份。启动后请编辑 `config.json`：
+或：
+
+```powershell
+pip install uv
+```
+
+安装完成后重新打开终端，确认 `uv --version` 可用。
+
+## 安装与启动
+
+在项目根目录执行：
+
+```powershell
+uv run python start.py
+```
+
+首次运行会自动用 `uv venv` 创建 `.venv`，再用 `uv pip install -r requirements.txt` 安装依赖，并在 `config.json` 不存在时从示例复制一份。启动后请编辑 `config.json`：
 
 - `password`：改成自己的共享密码
 - `port`：默认 `8080`
@@ -64,13 +81,7 @@ python start.py
 
 如果主机已经安装 Microsoft Office，也可以不装 LibreOffice。服务会调用 Word / Excel 把文档转成 PDF。
 
-如需单独检查依赖，可运行 `check.bat`。Windows 也可双击 `start.bat` 或 `run.bat`，效果与 `python start.py` 相同。
-
-## 启动
-
-```powershell
-python start.py
-```
+如需单独检查依赖，可运行 `scripts\check.bat`。Windows 也可双击 `scripts\start.bat` 或 `scripts\run.bat`，效果与 `uv run python start.py` 相同。
 
 本机浏览器打开：
 
@@ -85,7 +96,7 @@ http://127.0.0.1:8080
 1. 服务默认监听 `0.0.0.0:8080`，允许局域网其他设备连接。
 2. 在打印主机运行 `ipconfig`，找到当前 IPv4，例如 `192.168.1.23`。
 3. 其他设备访问 `http://192.168.1.23:8080`。页面右侧也会显示检测到的地址。
-4. 用管理员身份运行 `open_firewall.bat`，放行 TCP 8080。也可手动执行：
+4. 用管理员身份运行 `scripts\open_firewall.bat`，放行 TCP 8080。也可手动执行：
 
 ```powershell
 netsh advfirewall firewall add rule name="Intranet Printer" dir=in action=allow protocol=TCP localport=8080 profile=private,domain
@@ -118,16 +129,17 @@ netsh advfirewall firewall add rule name="Intranet Printer" dir=in action=allow 
 示例（路径按实际安装位置修改）：
 
 ```powershell
-nssm install IntranetPrinter "E:\gitlab\intranet_printer\.venv\Scripts\python.exe" "E:\gitlab\intranet_printer\app.py"
+nssm install IntranetPrinter "C:\Users\当前用户\.local\bin\uv.exe" "run python src\app.py"
 nssm set IntranetPrinter AppDirectory "E:\gitlab\intranet_printer"
 nssm set IntranetPrinter ObjectName ".\当前Windows用户名" "Windows登录密码"
 nssm start IntranetPrinter
 ```
 
-服务方式运行前，先确认 `check_deps.py` 已通过，并且 `config.json` 密码已修改。
+服务方式运行前，先确认 `src\check_deps.py` 已通过，并且 `config.json` 密码已修改。
 
 ## 常见问题
 
+- 提示未找到 uv：先安装 uv，并重新打开终端。
 - 页面提示未找到 SumatraPDF：安装后重启服务，或把路径写入 `config.json`。
 - Word 文件转换失败：确认 Word 能手动打开该文件，且服务不是在无桌面权限的系统账户下运行。
 - 其他设备无法打开页面：检查是否同一网段、防火墙是否放行、服务是否监听 `0.0.0.0`。
