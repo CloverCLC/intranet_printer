@@ -13,7 +13,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 PDF_EXTS = {".pdf"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".gif"}

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import win32print
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 PRINTER_STATUS_PAUSED = 0x00000001
 PRINTER_STATUS_ERROR = 0x00000002

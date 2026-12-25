@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from config import ensure_config
 from converter import conversion_backends, missing_office_support
 from printer import find_sumatra, list_printers
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+VENV_DIR = ROOT_DIR / ".venv"
 
 
 def main() -> int:
@@ -14,6 +18,12 @@ def main() -> int:
     problems: list[str] = []
 
     print("Python:", sys.version.split()[0])
+    print("解释器:", sys.executable)
+    try:
+        Path(sys.executable).resolve().relative_to(VENV_DIR.resolve())
+        print("虚拟环境: uv / .venv")
+    except ValueError:
+        problems.append("当前不是项目的 uv 虚拟环境，请在项目根目录执行 uv run python src/check_deps.py")
 
     try:
         import flask  # noqa: F401

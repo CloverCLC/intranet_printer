@@ -74,7 +74,12 @@ def cleanup_temp_root() -> None:
 
 cleanup_temp_root()
 
-app = Flask(__name__)
+ROOT_DIR = Path(__file__).resolve().parent.parent
+app = Flask(
+    __name__,
+    template_folder=str(ROOT_DIR / "templates"),
+    static_folder=str(ROOT_DIR / "static"),
+)
 app.secret_key = CONFIG["secret_key"]
 app.config["MAX_CONTENT_LENGTH"] = CONFIG["max_file_size_mb"] * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True

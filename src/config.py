@@ -7,7 +7,8 @@ import secrets
 import shutil
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+SRC_DIR = Path(__file__).resolve().parent
+BASE_DIR = SRC_DIR.parent
 EXAMPLE_PATH = BASE_DIR / "config.example.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 
