@@ -22,12 +22,41 @@ from flask import (
 
 from config import ensure_config, temp_dir
 from converter import ConvertError, missing_office_support, prepare_print_file
-from printer import PrintError, find_sumatra, list_printers, print_file as send_to_printer
+from printer import (
+    PrintError,
+    find_sumatra,
+    list_printers,
+    print_file as send_to_printer,
+    wait_for_document,
+)
 from validate import ValidationError, ensure_allowed_extension, ensure_file_signature, ensure_non_empty
 
 CONFIG = ensure_config()
 WORK_ROOT = temp_dir(CONFIG)
 PRINT_LOCK = threading.Lock()
+
+
+def cleanup_job_dir(job_dir: Path, printer_name: str, printable: Path | None) -> None:
+    safe_to_delete = printable is None
+    if printable is not None:
+        try:
+            safe_to_delete = wait_for_document(printer_name, printable, timeout=90)
+        except PrintError:
+            safe_to_delete = True
+        except Exception:
+            app.logger.exception("wait for print job failed")
+            safe_to_delete = False
+    if safe_to_delete:
+        shutil.rmtree(job_dir, ignore_errors=True)
+
+
+def schedule_cleanup(job_dir: Path, printer_name: str, printable: Path | None) -> None:
+    thread = threading.Thread(
+        target=cleanup_job_dir,
+        args=(job_dir, printer_name, printable),
+        daemon=True,
+    )
+    thread.start()
 
 
 def cleanup_temp_root() -> None:
@@ -79,7 +108,11 @@ def lan_addresses() -> list[str]:
     try:
         for item in socket.getaddrinfo(hostname, None, socket.AF_INET):
             ip = item[4][0]
-            if ip not in addresses and not ip.startswith("127."):
+            if (
+                ip not in addresses
+                and not ip.startswith("127.")
+                and not ip.startswith("169.254.")
+            ):
                 addresses.append(ip)
     except socket.gaierror:
         pass
@@ -164,6 +197,8 @@ def print_job():
     job_dir = WORK_ROOT / uuid.uuid4().hex
     job_dir.mkdir(parents=True, exist_ok=True)
     display_name = Path(uploaded.filename).name or "未命名文件"
+    printable = None
+    submitted = False
 
     try:
         suffix = ensure_allowed_extension(
@@ -188,6 +223,7 @@ def print_job():
                 color=color,
                 sumatra_path=CONFIG.get("sumatra_path") or "",
             )
+            submitted = True
         return jsonify(
             {
                 "ok": True,
@@ -200,7 +236,10 @@ def print_job():
         app.logger.exception("print job failed")
         return jsonify({"ok": False, "error": "处理失败，请稍后重试"}), 500
     finally:
-        shutil.rmtree(job_dir, ignore_errors=True)
+        if submitted:
+            schedule_cleanup(job_dir, printer_name, printable)
+        else:
+            shutil.rmtree(job_dir, ignore_errors=True)
 
 
 @app.errorhandler(413)

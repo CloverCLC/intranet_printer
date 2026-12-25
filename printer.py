@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import win32print
@@ -33,6 +34,18 @@ BLOCKING_STATUS = {
 
 class PrintError(RuntimeError):
     """Raised when a job cannot be submitted to the printer."""
+
+
+JOB_STATUS_ERROR = 0x00000002
+JOB_STATUS_SPOOLING = 0x00000008
+JOB_STATUS_PRINTING = 0x00000010
+JOB_STATUS_OFFLINE = 0x00000020
+JOB_STATUS_PAPEROUT = 0x00000040
+JOB_STATUS_PRINTED = 0x00000080
+JOB_STATUS_DELETED = 0x00000100
+JOB_STATUS_USER_INTERVENTION = 0x00000400
+JOB_STATUS_COMPLETE = 0x00001000
+JOB_STATUS_RENDERING_LOCALLY = 0x00004000
 
 
 def find_sumatra(configured: str = "") -> Path | None:
@@ -154,3 +167,68 @@ def print_file(
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
         raise PrintError(f"SumatraPDF 打印失败{('：' + detail) if detail else ''}")
+
+
+def list_jobs(printer_name: str) -> list[dict]:
+    handle = win32print.OpenPrinter(printer_name)
+    try:
+        return list(win32print.EnumJobs(handle, 0, 256, 2))
+    finally:
+        win32print.ClosePrinter(handle)
+
+
+def wait_for_document(printer_name: str, document_path: Path, timeout: int = 90) -> bool:
+    """Wait until the spooler finishes with this document, or timeout.
+
+    Returns True when it is safe to delete the source file.
+    """
+    needle = str(document_path).lower()
+    deadline = time.time() + timeout
+    seen = False
+    idle_rounds = 0
+
+    while time.time() < deadline:
+        matching = []
+        for job in list_jobs(printer_name):
+            document = str(job.get("pDocument") or "")
+            if needle in document.lower():
+                matching.append(job)
+
+        if matching:
+            seen = True
+            idle_rounds = 0
+            busy = False
+            for job in matching:
+                status = int(job.get("Status") or 0)
+                pages_printed = int(job.get("PagesPrinted") or 0)
+                if status & (
+                    JOB_STATUS_ERROR
+                    | JOB_STATUS_OFFLINE
+                    | JOB_STATUS_PAPEROUT
+                    | JOB_STATUS_USER_INTERVENTION
+                ):
+                    raise PrintError("打印队列报告错误，请检查打印机是否缺纸、离线或需要人工处理")
+                finished = bool(
+                    status & (JOB_STATUS_PRINTED | JOB_STATUS_COMPLETE | JOB_STATUS_DELETED)
+                ) or pages_printed > 0
+                if (not finished) and (
+                    status
+                    & (
+                        JOB_STATUS_SPOOLING
+                        | JOB_STATUS_PRINTING
+                        | JOB_STATUS_RENDERING_LOCALLY
+                    )
+                    or status == 0
+                ):
+                    busy = True
+            if not busy:
+                return True
+        elif seen:
+            return True
+        else:
+            idle_rounds += 1
+            # Some drivers accept the job and finish before we can observe it.
+            if idle_rounds >= 6:
+                return True
+        time.sleep(0.5)
+    return False
