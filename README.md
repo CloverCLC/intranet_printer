@@ -15,7 +15,9 @@ intranet_printer/
   check_deps.py          启动前依赖检查
   templates/             登录页、上传页
   static/                页面样式与脚本
-  run.bat                检查依赖并启动服务
+  start.py               一键创建环境、检查依赖并启动
+  start.bat              Windows 下调用 start.py
+  run.bat                与 start.bat 相同
   check.bat              仅检查依赖
   open_firewall.bat      放行打印端口（需管理员）
   requirements.txt
@@ -37,15 +39,13 @@ intranet_printer/
 
 ## 安装
 
-在项目目录打开 PowerShell：
+在项目根目录执行一条命令即可完成环境准备并启动：
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-copy config.example.json config.json
+python start.py
 ```
 
-编辑 `config.json`：
+首次运行会自动创建 `.venv`、安装依赖，并在 `config.json` 不存在时从示例复制一份。启动后请编辑 `config.json`：
 
 - `password`：改成自己的共享密码
 - `port`：默认 `8080`
@@ -64,21 +64,13 @@ copy config.example.json config.json
 
 如果主机已经安装 Microsoft Office，也可以不装 LibreOffice。服务会调用 Word / Excel 把文档转成 PDF。
 
-检查依赖：
-
-```powershell
-.\.venv\Scripts\python.exe check_deps.py
-```
-
-或双击 `check.bat`。
+如需单独检查依赖，可运行 `check.bat`。Windows 也可双击 `start.bat` 或 `run.bat`，效果与 `python start.py` 相同。
 
 ## 启动
 
 ```powershell
-.\.venv\Scripts\python.exe app.py
+python start.py
 ```
-
-或双击 `run.bat`。
 
 本机浏览器打开：
 

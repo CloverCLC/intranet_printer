@@ -1,0 +1,25 @@
+---
+description: 保护 master 主分支，新功能必须在功能分支开发并通过 PR 合并
+alwaysApply: true
+---
+
+# 主分支保护与功能 PR
+
+用户 CloverCLC 明确要求：`intranet_printer` 启用主分支保护。`master` 是受保护的主分支。后续所有新功能开发必须在新的功能分支上完成，开发完后通过 Pull Request 合并回 `master`，不允许直接在 `master` 上改动。
+
+远程仓库：`origin`（`https://github.com/CloverCLC/intranet_printer.git`）。
+
+## 必须执行
+
+1. 开始新功能前，从最新 `master` 创建功能分支，例如 `feature/one-click-start`。不要在 `master` 上直接改代码、提交或推送。
+2. 只在功能分支上提交本次相关改动，提交信息用中文简要说明。
+3. 推送该功能分支到 `origin`。
+4. 用 `gh pr create` 创建指向 `master` 的 Pull Request，并回报 PR 链接。
+5. 等 PR 合并后再同步本地 `master`。合并由 PR 完成，不要本地直接把功能提交做到 `master`。
+
+## 不要做的事
+
+- 不要在 `master` 上直接开发、提交、amend 或 push。
+- 不要 force push 到 `master`。
+- 不要把虚拟环境、`config.json`、临时文件、`__pycache__`、便携工具目录纳入提交。
+- 文档、规则或配置的小修正如果用户明确说不是新功能，仍应走功能分支和 PR；用户明确说可以直接提交时再例外处理。
